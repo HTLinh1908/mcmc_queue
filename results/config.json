@@ -1,0 +1,28 @@
+{
+  "true_theta": [
+    0.5,
+    1.0
+  ],
+  "think_time": 1.0,
+  "prior_low": 0.01,
+  "prior_high": 10.0,
+  "chains": 4,
+  "steps": 20000,
+  "burn_in": 5000,
+  "base_users": 2,
+  "base_snapshots": 1000,
+  "e2_snapshots": [
+    200,
+    500,
+    1000,
+    5000
+  ],
+  "e3_users": [
+    2,
+    5,
+    10,
+    20
+  ],
+  "replications": 20,
+  "seed": 2026
+}
