@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCMC for Closed Queueing Networks — Interactive Demo</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f5f6f8; --surface:#ffffff; --ink:#191919; --ink2:#5f6368; --grid:#e6e8ec; --line:#d8dbe0;
+  --accent:#257de0; --hist:#9db4d3;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#ee7fac;                 /* MCMC chains */
+  --q1:#6a4ce2; --q2:#008a17; --q3:#c27c00; --q4:#ec4647; --think:#8a8f98; /* network queues */
+  --good:#0b7a3b; --warn:#9a6700; --bad:#b42318;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#101113; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#2a2c30; --line:#34373c;
+    --accent:#338ced; --hist:#4d6a91;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#e24d8b;
+    --q1:#9887ef; --q2:#0aac23; --q3:#d28e05; --q4:#eb6263; --think:#7d828b;
+    --good:#4cc27a; --warn:#e3b341; --bad:#f47067;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#101113; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --grid:#2a2c30; --line:#34373c;
+  --accent:#338ced; --hist:#4d6a91;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#e24d8b;
+  --q1:#9887ef; --q2:#0aac23; --q3:#d28e05; --q4:#eb6263; --think:#7d828b;
+  --good:#4cc27a; --warn:#e3b341; --bad:#f47067;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:22px 24px 8px;max-width:1280px;margin:0 auto;display:flex;gap:16px;align-items:flex-start;justify-content:space-between}
+h1{font-size:22px;line-height:1.25;margin:0 0 4px;font-weight:650}
+header p{margin:0;color:var(--ink2);max-width:760px}
+h2{font-size:16px;margin:0 0 4px;font-weight:650;display:flex;align-items:center;gap:10px}
+h3{font-size:13px;margin:0 0 6px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+h3 small{text-transform:none;letter-spacing:0;font-weight:400}
+.step{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--surface);font-size:13px;font-weight:700;flex:none}
+.layout{max-width:1280px;margin:0 auto;padding:8px 24px 40px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr);padding:8px 14px 32px}.controls{position:static!important;max-height:none!important}header{padding:18px 14px 6px}}
+.content{min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card>p.lead{margin:0 0 12px;color:var(--ink2);font-size:14px}
+.controls{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.controls h3{margin-top:14px}.controls h3:first-child{margin-top:0}
+.field{margin:0 0 12px}
+.field label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px}
+.field label b{font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+select,input[type=number],input[type=text],textarea{width:100%;font:inherit;font-size:13px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+textarea{font-family:ui-monospace,Menlo,monospace;font-size:12px;resize:vertical}
+button{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--ink);color:var(--surface);border-color:var(--ink);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chips button{padding:4px 10px;font-size:12px;border-radius:999px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:10px;position:relative}
+.seg label{flex:1;text-align:center;padding:6px 4px;font-size:13px;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--ink);color:var(--surface);font-weight:600}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.qrow{border:1px solid var(--line);border-radius:8px;padding:6px 8px 8px;margin-bottom:8px}
+.qtop{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+.qtop input[type=text]{flex:1;min-width:0;padding:3px 6px}
+.qtop .qv{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;min-width:34px;text-align:right}
+.qtop .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.qtop button{padding:0 8px;font-size:16px;line-height:24px}
+.qlab{font-size:12px;color:var(--ink2);min-width:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;min-width:0}
+.row .sp{flex:1}
+.row label{font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.row select{width:auto}
+canvas{display:block;width:100%}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.grid-mcmc{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px}
+.grid-mcmc.single{grid-template-columns:minmax(0,1fr)}
+@media (max-width:760px){.grid-mcmc{grid-template-columns:1fr}}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--ink2);margin:6px 0 0;align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px}
+.sw.dash{height:0;width:16px;border-top:2px dashed var(--ink);border-radius:0}
+.sw.ring{border:2px solid var(--ink);border-radius:50%;background:transparent;width:10px;height:10px}
+.stat{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--ink2);margin:8px 0 0}
+.stat b{color:var(--ink);font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--ink2);margin:6px 0 0}
+.msg{font-size:12.5px;margin:8px 0 0;padding:7px 9px;border-radius:6px;background:var(--bg);color:var(--ink2);white-space:pre-wrap}
+.msg.err{color:var(--bad);border:1px solid var(--bad)}
+.msg.okk{color:var(--good);border:1px solid var(--good)}
+.progress{height:6px;background:var(--grid);border-radius:3px;overflow:hidden;margin:6px 0 2px}
+.progress i{display:block;height:100%;width:0;background:var(--ink)}
+.status{font-size:13px;color:var(--ink2);min-height:20px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--ink2);font-size:12px}
+.tablewrap{overflow-x:auto}
+.ok{color:var(--good);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}
+#tip{position:fixed;z-index:10;pointer-events:none;background:var(--ink);color:var(--surface);padding:6px 9px;border-radius:6px;font-size:12px;line-height:1.4;display:none;max-width:260px;font-variant-numeric:tabular-nums}
+details{font-size:14px}
+details summary{cursor:pointer;font-weight:600}
+details p,details li{color:var(--ink2)}
+.math{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:var(--bg);padding:8px 12px;border-radius:8px;overflow-x:auto;color:var(--ink);margin:8px 0;white-space:pre}
+code{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.theme{white-space:nowrap}
+footer{max-width:1280px;margin:0 auto;padding:0 24px 28px;color:var(--ink2);font-size:12px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Estimating service demands with MCMC</h1>
+    <p>An interactive version of the MATH 305 final project: a closed queueing network is observed only through queue-length snapshots, and Metropolis–Hastings recovers the hidden service demands <b>θ</b> (one per queue) as a full posterior distribution. Simulate a network, or upload your own snapshots.</p>
+  </div>
+  <button class="theme" id="themeBtn" aria-label="Toggle colour theme">Theme</button>
+</header>
+
+<div class="layout">
+<aside class="card controls" aria-label="Settings">
+  <h3>Data source</h3>
+  <div class="seg" role="radiogroup" aria-label="Data source">
+    <label><input type="radio" name="src" value="sim" checked>Simulate</label>
+    <label><input type="radio" name="src" value="csv">Upload CSV</label>
+  </div>
+
+  <div id="csvBox" hidden>
+    <input type="file" id="file" accept=".csv,.tsv,.txt,.tex" aria-label="Choose a CSV file">
+    <details style="margin-top:8px"><summary style="font-size:13px">…or paste a table</summary>
+      <textarea id="paste" rows="6" placeholder="ID,Think n0,HTTP n1,DB n2&#10;1,0,0,2&#10;2,0,1,1&#10;3,1,1,0"></textarea>
+      <div class="row"><button id="usePaste">Use pasted data</button></div>
+    </details>
+    <div id="csvMsg" class="msg" hidden></div>
+    <p class="note">Columns: an optional <code>ID</code>, a <code>Think n0</code> column, then one column per queue (<code>HTTP n1</code>, <code>DB n2</code>, … up to 4). Every row must have the same total n₀+n₁+…+n_M = K. CSV, TSV and the LaTeX <code>tabular</code> layout are all accepted.</p>
+  </div>
+
+  <div id="simBox">
+    <h3>Presets</h3>
+    <div class="chips">
+      <button data-preset="e1">Project E1</button>
+      <button data-preset="few">Few snapshots</button>
+      <button data-preset="big">Large data</button>
+      <button data-preset="users">Many users</button>
+      <button data-preset="three">3 queues</button>
+    </div>
+    <h3>True demands θ <small>(generate the data)</small></h3>
+    <div id="qlist"></div>
+    <div class="row"><button id="addQ">＋ Add a queue (θ)</button></div>
+    <div id="simMsg" class="msg" hidden></div>
+    <div class="field" style="margin-top:12px"><label for="K">Users K <b id="Kv"></b></label><input id="K" type="range" min="1" max="20" step="1"></div>
+    <div class="field"><label for="D">Snapshots D</label>
+      <select id="D"><option>20</option><option>50</option><option>100</option><option>200</option><option>500</option><option>1000</option><option>2000</option><option>5000</option></select></div>
+  </div>
+
+  <div id="csvSummary" class="stat" hidden></div>
+  <div class="field" style="margin-top:12px"><label for="Z"><span id="Zlab">Think time Z</span> <b id="Zv"></b></label><input id="Z" type="range" min="0.2" max="3" step="0.1"></div>
+
+  <h3>Sampler</h3>
+  <div class="field"><label for="steps">Steps per chain</label>
+    <select id="steps"><option value="2000">2,000</option><option value="5000">5,000</option><option value="10000">10,000</option><option value="20000">20,000</option><option value="40000">40,000</option></select></div>
+  <div class="field"><label for="burn">Burn-in</label>
+    <select id="burn"><option value="0.1">10%</option><option value="0.25">25%</option><option value="0.5">50%</option></select></div>
+  <div class="field"><label for="seed">Random seed</label><input id="seed" type="number" min="0" step="1"></div>
+  <p class="note">4 chains · random-walk Gaussian proposal on log θ · step size tuned to 35% acceptance during burn-in only · prior uniform on [0.01, 10] for each θ.</p>
+  <div class="row"><button id="exportData">Export dataset as CSV</button></div>
+</aside>
+
+<div class="content">
+
+<section class="card" id="sec-net">
+  <h2><span class="step">1</span>The network</h2>
+  <p class="lead" id="netLead"></p>
+  <canvas id="net" style="height:250px" role="img" aria-label="Animated closed queueing network with a think stage and several queues"></canvas>
+  <div class="row">
+    <button id="simPlay">Pause</button>
+    <label>Speed <select id="simSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select></label>
+    <button id="snap" class="primary">📷 Take a snapshot</button>
+    <span class="sp"></span>
+    <span class="status" id="simInfo"></span>
+  </div>
+</section>
+
+<section class="card" id="sec-data">
+  <h2><span class="step">2</span>Observed data</h2>
+  <p class="lead" id="dataLead"></p>
+  <div class="dgrid" id="dataCharts"></div>
+  <div class="legend"><span><i class="sw" style="background:var(--hist)"></i>observed frequency</span><span class="truthOnly"><i class="sw ring"></i>true model probability</span></div>
+  <div class="stat" id="dataStat"></div>
+  <div class="row" id="dataBtns"><button id="regen">Draw a new dataset</button><span class="note" style="margin:0">Snapshots from the “Take a snapshot” button are added to the dataset (they are correlated if taken in quick succession).</span></div>
+</section>
+
+<section class="card" id="sec-mcmc">
+  <h2><span class="step">3</span>Metropolis–Hastings sampler</h2>
+  <p class="lead">Four chains start from over-dispersed points, then random-walk through log θ-space, accepting moves in proportion to posterior height. The grey shading is the exact posterior, computed on a grid for comparison.</p>
+  <div class="row">
+    <button id="run" class="primary">▶ Run sampler</button>
+    <button id="finish">Finish instantly</button>
+    <button id="resetMC">Reset chains</button>
+    <label>Speed <select id="speed"><option value="20">Slow</option><option value="100">Medium</option><option value="500" selected>Fast</option><option value="3000">Turbo</option></select></label>
+    <label>Plane view <select id="view"><option value="auto">Auto</option><option value="full">Full prior</option><option value="zoom">Zoom on posterior</option></select></label>
+    <label id="planeSel" hidden>axes <select id="px" style="width:auto"></select> × <select id="py" style="width:auto"></select></label>
+  </div>
+  <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="grid-mcmc" id="mcmcGrid">
+    <div id="planeWrap"><h3>Posterior plane (log axes)</h3><canvas id="plane" style="height:360px" role="img" aria-label="Chain positions in the theta plane over the exact posterior"></canvas>
+      <div class="legend"><span class="truthOnly"><b style="font-size:15px;line-height:1">✕</b>&nbsp;true θ</span><span><i class="sw ring" style="border-color:var(--ink2)"></i>chain start</span><span><i class="sw" style="background:var(--ink2);border-radius:50%;width:10px;height:10px"></i>current position</span><span><i class="sw" style="background:var(--ink);opacity:.35"></i>exact posterior</span></div>
+      <p class="note" id="planeNote" hidden>With more than two θ’s the shading is a slice through the posterior mode of the remaining θ’s; the chain dots are the full chains projected onto the two chosen axes.</p>
+    </div>
+    <div>
+      <h3>Traces <small>(x-axis: step)</small></h3>
+      <div id="traces"></div>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--s1)"></i>chain 1</span><span><i class="sw" style="background:var(--s2)"></i>chain 2</span>
+    <span><i class="sw" style="background:var(--s3)"></i>chain 3</span><span><i class="sw" style="background:var(--s4)"></i>chain 4</span>
+    <span class="truthOnly"><i class="sw dash"></i>true θ</span>
+    <span style="flex:1"></span>
+    <label style="display:inline-flex;gap:6px;align-items:center">Trace y-axis
+      <select id="yfit" style="width:auto"><option value="sampling">fit sampling phase</option><option value="all">include burn-in</option></select></label>
+  </div>
+</section>
+
+<section class="card" id="sec-res">
+  <h2><span class="step">4</span>Posterior mean &amp; variance of θ</h2>
+  <p class="lead">After burn-in, the pooled draws approximate the posterior. R-hat near 1 and a large effective sample size (ESS) say the chains agree and are informative.</p>
+  <div class="dgrid" id="postCharts"></div>
+  <div class="legend"><span><i class="sw" style="background:var(--hist)"></i>posterior draws</span><span><i class="sw" style="background:var(--grid);border:1px solid var(--ink2)"></i>95% credible interval</span><span><i class="sw" style="width:2px;background:var(--ink)"></i>posterior mean</span><span class="truthOnly"><i class="sw dash"></i>true θ</span></div>
+  <div class="tablewrap" style="margin-top:10px"><table id="tbl"><thead><tr>
+    <th>Parameter</th><th>True</th><th>Mean</th><th>Variance</th><th>SD</th><th>95% CI</th><th>CI covers truth</th><th>R-hat</th><th>ESS</th></tr></thead>
+    <tbody><tr><td colspan="9" style="text-align:left;color:var(--ink2)">Run the sampler to see results.</td></tr></tbody></table></div>
+  <div class="stat" id="resStat"></div>
+  <div class="row"><button id="exportRes" disabled>Download results as CSV</button></div>
+</section>
+
+<section class="card">
+  <details>
+    <summary>The math behind the demo</summary>
+    <p>With <i>K</i> users, think time <i>Z</i> and relative service demands θ₁,…,θ_M at M single-server queues, a state is n = (n₁,…,n_M) with n₀ = K − Σn_j users thinking. The stationary distribution has product form:</p>
+    <div class="math">π(n) = Π_j θ_j^n_j · Z^n₀ / n₀!  /  G(θ)
+G(θ) = Σ over all states of the numerator   (computed exactly by enumeration)</div>
+    <p>Given D independent snapshots, the likelihood depends on the data only through s_j = Σᵢ n_{j,i}:</p>
+    <div class="math">L(θ) = Π_j θ_j^s_j / G(θ)^D          prior: each θ_j ~ Uniform[0.01, 10]</div>
+    <p>The chain moves on φ = log θ, so the log-posterior gains a Jacobian term Σφ_j. Each step proposes φ′ = φ + σ·N(0, I) and accepts with probability min(1, post(φ′)/post(φ)). During burn-in σ is adapted every 100 steps toward 35% acceptance, then frozen so the sampled portion is a valid Markov chain.</p>
+    <p>The reported mean and variance of each θ_j are the sample mean and sample variance of the pooled post-burn-in draws (on the θ scale, not log θ). Diagnostics: split R-hat and an autocorrelation-based ESS (Geyer's initial positive sequence), as in <code>mcmc_queue/diagnostics.py</code>.</p>
+    <p>The state space has C(K+M, M) states and is summed at every proposal, so the demo caps it at 20,000 states (for example M = 4 queues allows K up to 20 users; M = 2 allows K up to about 200).</p>
+  </details>
+</section>
+
+</div>
+</div>
+<footer>Port of the Python code in <code>mcmc_queue/</code>, generalised from 2 queues to up to 4. Everything runs in your browser; uploaded files never leave it.</footer>
+<div id="tip"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const LN = Math.log, EXP = Math.exp;
+const PRIOR_LO = LN(0.01), PRIOR_HI = LN(10);
+const NCHAIN = 4, TARGET_ACC = 0.35, ADAPT_EVERY = 100, MAXQ = 4, MAXS = 20000;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const qs = new URLSearchParams(location.search);
+const SUB = '₀₁₂₃₄₅₆₇₈₉';
+const sub = n => String(n).split('').map(d => SUB[+d]).join('');
+
+/* ---------- utilities ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(u===0)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+const fmt = v => (+v.toPrecision(3)).toString();
+const fmtN = v => Math.round(v).toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function niceStep(raw){const p=Math.pow(10,Math.floor(Math.log10(raw)));const f=raw/p;return (f<1.5?1:f<3?2:f<7?5:10)*p}
+function linTicks(lo,hi,n){const s=niceStep((hi-lo)/n),o=[];for(let v=Math.ceil(lo/s-1e-9)*s;v<=hi+1e-9;v+=s)o.push(+v.toPrecision(10));return o}
+function logTicks(lo,hi){
+  if(hi/lo>6){const o=[];for(let d=Math.floor(Math.log10(lo));d<=Math.ceil(Math.log10(hi));d++)for(const m of[1,2,5]){const v=m*10**d;if(v>=lo*.999&&v<=hi*1.001)o.push(v)}return o}
+  return linTicks(lo,hi,5);
+}
+function quantile(sorted,q){const p=q*(sorted.length-1),lo=Math.floor(p),hi=Math.ceil(p);return sorted[lo]+(sorted[hi]-sorted[lo])*(p-lo)}
+function stateCount(K,M){let r=1;for(let i=1;i<=M;i++)r=r*(K+i)/i;return Math.round(r)}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+
+/* ---------- theme ---------- */
+const T = {};
+function readTheme(){
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['bg','surface','ink','ink2','grid','line','hist','s1','s2','s3','s4','q1','q2','q3','q4','think'])
+    T[k] = cs.getPropertyValue('--'+k).trim();
+  T.chain = [T.s1,T.s2,T.s3,T.s4];
+  T.q = [T.q1,T.q2,T.q3,T.q4];
+  const c = document.createElement('canvas').getContext('2d'); c.fillStyle = T.ink; c.fillRect(0,0,1,1);
+  const d = c.getImageData(0,0,1,1).data; T.inkRGB = [d[0],d[1],d[2]];
+}
+$('themeBtn').onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+  readTheme(); renderQueues(); dirty = true;
+};
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { readTheme(); renderQueues(); dirty = true; });
+
+/* ---------- model state ---------- */
+// src 'sim': thetas are the (known) truth used to generate data.  src 'csv': data come from a file, truth unknown.
+const P = {M:2, thetas:[.5,1], names:['Queue 1','Queue 2'], Z:1, K:2, D:1000, steps:20000, burnFrac:.25, seed:2026};
+let src = 'sim', csvName = '';
+let net, data, rngData, pendingRows = null, dirty = true;
+const hasTruth = () => src === 'sim';
+const lab = j => `θ${sub(j+1)}`;
+const full = j => `${lab(j)} · ${P.names[j]}`;
+
+/* ---------- network.py (general M) ---------- */
+function makeNet(K,M,Z){
+  const S=stateCount(K,M),N=new Int16Array(S*M),lt=new Float64Array(S),lf=[0];
+  for(let i=1;i<=K;i++) lf.push(lf[i-1]+LN(i));
+  const cur=new Array(M).fill(0);let s=0;
+  (function rec(j,rem){
+    if(j===M){for(let k=0;k<M;k++)N[s*M+k]=cur[k];lt[s]=rem*LN(Z)-lf[rem];s++;return}
+    for(let a=0;a<=rem;a++){cur[j]=a;rec(j+1,rem-a)}
+  })(0,K);
+  return {K,M,S,N,lt,w:new Float64Array(S)};
+}
+function logG(l){
+  const {S,M,N,lt,w}=net;let mx=-Infinity;
+  for(let s=0,o=0;s<S;s++,o+=M){let v=lt[s];for(let j=0;j<M;j++)v+=N[o+j]*l[j];w[s]=v;if(v>mx)mx=v}
+  let sum=0;for(let s=0;s<S;s++)sum+=EXP(w[s]-mx);
+  return mx+LN(sum);
+}
+function probs(thetas){
+  const {S,M,N,lt}=net,l=thetas.map(LN),g=logG(l),p=new Float64Array(S);
+  for(let s=0;s<S;s++){let v=lt[s];for(let j=0;j<M;j++)v+=N[s*M+j]*l[j];p[s]=EXP(v-g)}
+  return p;
+}
+function marginals(thetas){
+  const p=probs(thetas),m=Array.from({length:net.M},()=>new Float64Array(net.K+1));
+  for(let s=0;s<net.S;s++)for(let j=0;j<net.M;j++)m[j][net.N[s*net.M+j]]+=p[s];
+  return m;
+}
+function resetData(){data={D:0,s:new Float64Array(P.M),h:Array.from({length:P.M},()=>new Float64Array(P.K+1)),rows:[],ver:0}}
+function addSnap(arr){data.D++;for(let j=0;j<P.M;j++){data.s[j]+=arr[j];data.h[j][arr[j]]++}data.rows.push(arr)}
+function genData(n){
+  const p=probs(P.thetas),cum=new Float64Array(p.length);let acc=0;
+  for(let i=0;i<p.length;i++){acc+=p[i];cum[i]=acc}
+  for(let k=0;k<n;k++){
+    const u=rngData()*acc;let lo=0,hi=cum.length-1;
+    while(lo<hi){const m=(lo+hi)>>1;if(cum[m]<u)lo=m+1;else hi=m}
+    addSnap(Array.from(net.N.subarray(lo*P.M,lo*P.M+P.M)));
+  }
+}
+
+/* ---------- posterior.py ---------- */
+function logPost(l){
+  let jac=0,lin=0;
+  for(let j=0;j<P.M;j++){const v=l[j];if(v<PRIOR_LO||v>PRIOR_HI)return -Infinity;jac+=v;lin+=data.s[j]*v}
+  return lin-data.D*logG(l)+jac;
+}
+
+/* ---------- exact posterior: mode, covariance (Newton) and a zoom window ---------- */
+const FULLV = () => ({lo:Array(P.M).fill(.05),hi:Array(P.M).fill(8)});
+let post = null, heatKey = '', heatCanvas = null;
+function numDerivs(l){
+  const M=l.length,h=1e-3,f0=logPost(l),t=Float64Array.from(l);
+  const g=new Float64Array(M),H=Array.from({length:M},()=>new Float64Array(M));
+  const ev=(i,di,j,dj)=>{t[i]+=di;if(j>=0)t[j]+=dj;const v=logPost(t);t[i]=l[i];if(j>=0)t[j]=l[j];return v};
+  for(let i=0;i<M;i++){const fp=ev(i,h,-1,0),fm=ev(i,-h,-1,0);g[i]=(fp-fm)/(2*h);H[i][i]=(fp-2*f0+fm)/(h*h)}
+  for(let i=0;i<M;i++)for(let j=i+1;j<M;j++){
+    H[i][j]=H[j][i]=(ev(i,h,j,h)-ev(i,h,j,-h)-ev(i,-h,j,h)+ev(i,-h,j,-h))/(4*h*h);
+  }
+  return {f:f0,g,H};
+}
+function chol(A){ // returns lower-triangular L with A = L L^T, or null if A is not positive definite
+  const n=A.length,L=A.map(()=>new Float64Array(n));
+  for(let i=0;i<n;i++)for(let j=0;j<=i;j++){
+    let s=A[i][j];for(let k=0;k<j;k++)s-=L[i][k]*L[j][k];
+    if(i===j){if(!(s>1e-12))return null;L[i][i]=Math.sqrt(s)}else L[i][j]=s/L[j][j];
+  }
+  return L;
+}
+function cholSolve(L,b){
+  const n=b.length,y=new Float64Array(n),x=new Float64Array(n);
+  for(let i=0;i<n;i++){let s=b[i];for(let k=0;k<i;k++)s-=L[i][k]*y[k];y[i]=s/L[i][i]}
+  for(let i=n-1;i>=0;i--){let s=y[i];for(let k=i+1;k<n;k++)s-=L[k][i]*x[k];x[i]=s/L[i][i]}
+  return x;
+}
+function climb(l0){
+  let l=Float64Array.from(l0),f=logPost(l);
+  for(let it=0;it<80;it++){
+    const {g,H}=numDerivs(l),L=chol(H.map(r=>Array.from(r,v=>-v)));
+    let d;
+    if(L)d=cholSolve(L,g);else{const gn=Math.hypot(...g)+1e-9;d=Array.from(g,v=>v/gn*.3)}
+    let t=1,moved=false;
+    while(t>1e-7){
+      const c=l.map((v,i)=>v+t*d[i]),fc=logPost(c);
+      if(fc>=f&&isFinite(fc)){const step=Math.hypot(...d)*t;l=c;f=fc;moved=step>1e-8;break}
+      t/=2;
+    }
+    if(!moved)break;
+  }
+  return {l,f};
+}
+function fitPosterior(){
+  const M=P.M;let best=null;
+  for(const s of [.5,2]){const r=climb(new Float64Array(M).fill(LN(s)));if(!best||r.f>best.f)best=r}
+  const mode=best.l;let sd=new Array(M).fill(.5);
+  if(data.D>0){
+    const {H}=numDerivs(mode),L=chol(H.map(r=>Array.from(r,v=>-v)));
+    if(L){sd=[];for(let j=0;j<M;j++){const e=new Float64Array(M);e[j]=1;sd.push(Math.sqrt(cholSolve(L,e)[j]))}}
+  }
+  const w=sd.map(s=>Math.max(4*s,.01)),clamp=v=>Math.min(Math.max(v,PRIOR_LO),PRIOR_HI);
+  post={mode:Array.from(mode),sd,zoom:{lo:Array.from(mode,(m,j)=>EXP(clamp(m-w[j]))),hi:Array.from(mode,(m,j)=>EXP(clamp(m+w[j])))}};
+  data.ver++;
+}
+function computeHeat(view,px,py){
+  const N=72,v=new Float32Array(N*N),l=Float64Array.from(post.mode);let mx=-Infinity;
+  const a1=LN(view.lo[px]),b1=LN(view.hi[px]),a2=LN(view.lo[py]),b2=LN(view.hi[py]);
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    l[px]=a1+(i+.5)/N*(b1-a1);l[py]=a2+(j+.5)/N*(b2-a2);
+    const lp=logPost(l);v[j*N+i]=lp;if(lp>mx)mx=lp;
+  }
+  for(let k=0;k<v.length;k++)v[k]=isFinite(v[k])?EXP(v[k]-mx):0;
+  return {v,N};
+}
+
+/* ---------- sampler.py ---------- */
+let mc = null;
+const burnSteps = () => Math.round(P.steps*P.burnFrac);
+function initMC(){
+  const r=mulberry32(P.seed+1),M=P.M;
+  mc={r,burn:burnSteps(),steps:P.steps,i:0,ch:[],running:false,turbo:false,stats:null,lastStats:0,tmp:new Float64Array(M)};
+  for(let c=0;c<NCHAIN;c++){
+    const l=new Float64Array(M);for(let j=0;j<M;j++)l[j]=LN(.1)+r()*(LN(5)-LN(.1));
+    mc.ch.push({l,lp:logPost(l),sz:.2,recent:0,acc:0,th:Array.from({length:M},()=>new Float64Array(P.steps))});
+  }
+}
+function advance(n){
+  const {r,burn,ch,tmp}=mc,M=P.M;
+  for(let k=0;k<n&&mc.i<mc.steps;k++){
+    const i=mc.i;
+    for(let c=0;c<NCHAIN;c++){
+      const s=ch[c];
+      for(let j=0;j<M;j++)tmp[j]=s.l[j]+s.sz*gauss(r);
+      const plp=logPost(tmp),acc=LN(r())<plp-s.lp;
+      if(acc){for(let j=0;j<M;j++)s.l[j]=tmp[j];s.lp=plp}
+      if(i<burn){
+        if(acc)s.recent++;
+        if((i+1)%ADAPT_EVERY===0){s.sz*=EXP(s.recent/ADAPT_EVERY-TARGET_ACC);s.recent=0}
+      } else if(acc)s.acc++;
+      for(let j=0;j<M;j++)s.th[j][i]=EXP(s.l[j]);
+    }
+    mc.i++;
+  }
+}
+
+/* ---------- diagnostics.py ---------- */
+function splitRhat(chs){
+  const half=chs[0].length>>1,parts=[];
+  for(const a of chs)parts.push(a.subarray(0,half),a.subarray(half,2*half));
+  const mean=a=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i];return s/a.length};
+  const vr=(a,m)=>{let s=0;for(let i=0;i<a.length;i++){const d=a[i]-m;s+=d*d}return s/(a.length-1)};
+  const ms=parts.map(mean),W=parts.reduce((s,a,k)=>s+vr(a,ms[k]),0)/parts.length;
+  const mm=mean(ms),B=half*ms.reduce((s,m)=>s+(m-mm)**2,0)/(ms.length-1);
+  return Math.sqrt(((half-1)/half*W+B/half)/W);
+}
+function effectiveSize(chs){
+  const m=chs.length,n=chs[0].length;
+  const means=chs.map(a=>{let s=0;for(let i=0;i<n;i++)s+=a[i];return s/n});
+  const cen=chs.map((a,k)=>{const o=new Float64Array(n);for(let i=0;i<n;i++)o[i]=a[i]-means[k];return o});
+  const acov=t=>{let tot=0;for(let k=0;k<m;k++){const o=cen[k];let s=0;for(let i=0;i<n-t;i++)s+=o[i]*o[i+t];tot+=s/n}return tot/m};
+  const a0=acov(0),within=a0*n/(n-1),mm=means.reduce((s,v)=>s+v,0)/m;
+  const total=a0+means.reduce((s,v)=>s+(v-mm)**2,0)/(m-1);
+  let sum=0;const maxPairs=Math.min(n>>1,500);
+  for(let k=0;k<maxPairs;k++){
+    const pr=(1-(within-acov(2*k))/total)+(1-(within-acov(2*k+1))/total);
+    if(pr<0)break;sum+=pr;
+  }
+  return m*n/Math.max(2*sum-1,1);
+}
+function computeStats(){
+  const n=mc.i-mc.burn;if(n<100)return null;
+  const p=[];
+  for(let j=0;j<P.M;j++){
+    const chs=mc.ch.map(s=>s.th[j].subarray(mc.burn,mc.i));
+    const pooled=new Float64Array(n*NCHAIN);chs.forEach((a,k)=>pooled.set(a,k*n));
+    let sum=0;for(let i=0;i<pooled.length;i++)sum+=pooled[i];
+    const mean=sum/pooled.length;let ss=0;for(let i=0;i<pooled.length;i++)ss+=(pooled[i]-mean)**2;
+    const sorted=Float64Array.from(pooled).sort();
+    p.push({mean,variance:ss/(pooled.length-1),sd:Math.sqrt(ss/(pooled.length-1)),lo:quantile(sorted,.025),hi:quantile(sorted,.975),
+      q0:quantile(sorted,.001),q1:quantile(sorted,.999),pooled,rhat:splitRhat(chs),ess:effectiveSize(chs)});
+  }
+  const corr=[];
+  for(let a=0;a<P.M;a++)for(let b=a+1;b<P.M;b++){
+    let c=0;const x=p[a].pooled,y=p[b].pooled;
+    for(let i=0;i<x.length;i++)c+=(x[i]-p[a].mean)*(y[i]-p[b].mean);
+    corr.push({a,b,r:c/(x.length-1)/(p[a].sd*p[b].sd)});
+  }
+  return {n,p,corr,acc:mc.ch.reduce((s,c)=>s+c.acc,0)/(NCHAIN*n),sizes:mc.ch.map(c=>c.sz)};
+}
+
+/* ---------- CTMC animation ---------- */
+const sim={think:[],q:[],users:[],clock:0,next:0,playing:true,speed:1};
+const animTheta = j => src==='sim' ? P.thetas[j] : (post ? EXP(post.mode[j]) : 1);
+function simRates(){return [sim.think.length/P.Z,...sim.q.map((a,j)=>a.length?1/animTheta(j):0)]}
+function simSchedule(from){const R=simRates().reduce((a,b)=>a+b,0);sim.next=from-Math.log(1-Math.random())/R}
+function initSim(){
+  const th=Array.from({length:P.M},(_,j)=>animTheta(j)),p=probs(th);
+  let u=Math.random(),idx=0;while(idx<p.length-1&&u>p[idx]){u-=p[idx];idx++}
+  const counts=Array.from(net.N.subarray(idx*P.M,idx*P.M+P.M));
+  sim.users=[];sim.think=[];sim.q=Array.from({length:P.M},()=>[]);sim.clock=0;
+  let id=0;
+  counts.forEach((c,j)=>{for(let k=0;k<c;k++){sim.users.push({x:0,y:0,placed:false});sim.q[j].push(id++)}});
+  while(id<P.K){sim.users.push({x:0,y:0,placed:false});sim.think.push(id++)}
+  simSchedule(0);
+}
+function simFire(){
+  const r=simRates(),R=r.reduce((a,b)=>a+b,0);let u=Math.random()*R,j=0;
+  while(j<r.length-1&&u>=r[j]){u-=r[j];j++}
+  if(j===0){const k=Math.floor(Math.random()*sim.think.length);sim.q[0].push(sim.think.splice(k,1)[0])}
+  else{const id=sim.q[j-1].shift();if(j<P.M)sim.q[j].push(id);else sim.think.push(id)}
+  simSchedule(sim.next);
+}
+function simStep(dt){
+  if(!sim.playing||!P.K)return;
+  sim.clock+=dt*sim.speed;
+  let guard=300;while(sim.next<=sim.clock&&guard-->0)simFire();
+  if(guard<=0)sim.clock=sim.next;
+}
+function fitText(c,t,maxW){if(c.measureText(t).width<=maxW)return t;while(t.length>2&&c.measureText(t+'…').width>maxW)t=t.slice(0,-1);return t+'…'}
+function drawNet(){
+  const cv=$('net'),{c,w,h}=prep(cv),M=P.M;
+  const m=10,g=M>2?28:36,usable=w-2*m-M*g,unit=usable/(1.2+M);
+  const boxes=[];let x=m;
+  for(let k=0;k<=M;k++){const bw=k===0?1.2*unit:unit;boxes.push({x,w:bw});x+=bw+g}
+  const narrow=unit<175,y0=26,y1=h-58,midY=(y0+y1)/2;
+  const r=(P.K>12||M>2)?6:8,d=2*r+3,sz=2*r+12;
+  c.font='12px system-ui';c.textBaseline='alphabetic';
+  const counts=[sim.think.length,...sim.q.map(a=>a.length)];
+  boxes.forEach((b,k)=>{
+    c.strokeStyle=T.line;c.lineWidth=1.5;c.fillStyle=T.bg;rr(c,b.x,y0,b.w,y1-y0,10);c.fill();c.stroke();
+    let title;
+    if(k===0)title=narrow?'Think':`Think (delay, Z = ${P.Z})`;
+    else title=narrow?P.names[k-1]:`${P.names[k-1]} (${src==='sim'?'θ':'θ̂'}${sub(k)} = ${fmt(animTheta(k-1))})`;
+    const cnt=narrow?`${counts[k]}`:`n${sub(k)} = ${counts[k]}`;
+    c.textAlign='right';c.fillStyle=T.ink2;c.fillText(cnt,b.x+b.w,y0-8);
+    c.textAlign='left';c.fillStyle=T.ink;c.fillText(fitText(c,title,b.w-c.measureText(cnt).width-10),b.x+2,y0-8);
+    if(k>0){c.strokeStyle=T.q[k-1];c.lineWidth=2;c.fillStyle=T.surface;rr(c,b.x+b.w-sz-8,midY-sz/2,sz,sz,6);c.fill();c.stroke()}
+  });
+  c.strokeStyle=T.ink2;c.fillStyle=T.ink2;c.lineWidth=1.5;
+  for(let k=0;k<M;k++)arrow(c,boxes[k].x+boxes[k].w+3,midY,boxes[k+1].x-3,midY);
+  const lx=boxes[M].x+boxes[M].w/2,fx=boxes[0].x+boxes[0].w/2;
+  c.beginPath();c.moveTo(lx,y1+2);c.lineTo(lx,h-22);c.lineTo(fx,h-22);c.lineTo(fx,y1+2);c.stroke();
+  c.beginPath();c.moveTo(fx,y1+2);c.lineTo(fx-5,y1+10);c.lineTo(fx+5,y1+10);c.closePath();c.fill();
+  c.textAlign='center';c.fillText('request finishes → user thinks again',(fx+lx)/2,h-8);
+  const tcols=Math.max(1,Math.floor((boxes[0].w-20)/d));
+  const place=(id,tx,ty,col)=>{
+    const u=sim.users[id];
+    if(!u.placed||reduceMotion){u.x=tx;u.y=ty;u.placed=true}else{u.x+=(tx-u.x)*.22;u.y+=(ty-u.y)*.22}
+    c.beginPath();c.arc(u.x,u.y,r,0,7);c.fillStyle=col;c.fill();c.lineWidth=2;c.strokeStyle=T.surface;c.stroke();
+  };
+  sim.think.forEach((id,i)=>place(id,boxes[0].x+12+r+(i%tcols)*d,y0+14+r+Math.floor(i/tcols)*d,T.think));
+  sim.q.forEach((list,j)=>{
+    const b=boxes[j+1],sx=b.x+b.w-8-sz/2,cols=Math.max(1,Math.floor((b.w-sz-30)/d));
+    list.forEach((id,i)=>{
+      if(i===0)place(id,sx,midY,T.q[j]);
+      else{const q=i-1;place(id,sx-sz/2-8-r-(q%cols)*d,midY-Math.floor(q/cols)*d,T.q[j])}
+    });
+  });
+  $('simInfo').textContent=`state n = (${sim.q.map(a=>a.length).join(', ')}) · t = ${sim.clock.toFixed(1)}`;
+}
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function arrow(c,x0,y0,x1,y1){c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-7,y1-4);c.lineTo(x1-7,y1+4);c.closePath();c.fill()}
+
+/* ---------- canvas helpers ---------- */
+function prep(cv){
+  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return {c,w,h};
+}
+function axes(c,box,xt,yt,xm,ym,xlab,xfmt){
+  c.font='11px system-ui';c.lineWidth=1;c.strokeStyle=T.grid;c.fillStyle=T.ink2;
+  c.textAlign='center';c.textBaseline='top';
+  xt.forEach(v=>{const x=Math.round(xm(v))+.5;if(x<box.x0-1||x>box.x1+1)return;c.beginPath();c.moveTo(x,box.y0);c.lineTo(x,box.y1);c.stroke();c.fillText(xfmt?xfmt(v):fmt(v),x,box.y1+4)});
+  c.textAlign='right';c.textBaseline='middle';
+  if(yt)yt.forEach(v=>{const y=Math.round(ym(v))+.5;if(y<box.y0-1||y>box.y1+1)return;c.beginPath();c.moveTo(box.x0,y);c.lineTo(box.x1,y);c.stroke();c.fillText(fmt(v),box.x0-6,y)});
+  c.strokeStyle=T.line;c.beginPath();c.moveTo(box.x0+.5,box.y0);c.lineTo(box.x0+.5,box.y1+.5);c.lineTo(box.x1,box.y1+.5);c.stroke();
+  c.fillStyle=T.ink2;
+  if(xlab){c.textAlign='right';c.textBaseline='bottom';c.fillText(xlab,box.x1,box.y1+box.pb)}
+}
+const hover = new Map();
+function bindHover(cv){
+  cv.addEventListener('mousemove',e=>{
+    const r=cv.getBoundingClientRect();hover.set(cv,{x:e.clientX-r.left,y:e.clientY-r.top});
+    drawAll();const hv=hover.get(cv),html=cv._tip&&cv._tip(hv.x,hv.y),tip=$('tip');
+    if(html){tip.innerHTML=html;tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=Math.min(e.clientX+14,innerWidth-tw-8)+'px';tip.style.top=(e.clientY+14)+'px'}else tip.style.display='none';
+  });
+  cv.addEventListener('mouseleave',()=>{hover.delete(cv);$('tip').style.display='none';drawAll()});
+}
+
+/* ---------- dynamic charts ---------- */
+let cvData=[],cvTrace=[],cvPost=[],chartSig='',px=0,py=1;
+function ensureCharts(){
+  const sig=P.M+'|'+P.names.join('\u0001');
+  if(sig===chartSig)return;
+  chartSig=sig;
+  const th=P.M>2?120:170;
+  const mk=(host,title,height)=>{
+    host.innerHTML='';
+    return Array.from({length:P.M},(_,j)=>{
+      const d=document.createElement('div'),h=document.createElement('h3'),cv=document.createElement('canvas');
+      h.textContent=title(j);cv.style.height=height+'px';cv.setAttribute('role','img');cv.setAttribute('aria-label',title(j));
+      if(host.id==='traces')d.style.marginBottom='6px';
+      d.append(h,cv);host.appendChild(d);bindHover(cv);return cv;
+    });
+  };
+  cvData=mk($('dataCharts'),j=>`${P.names[j]} length n${sub(j+1)}`,170);
+  cvTrace=mk($('traces'),j=>`Trace of ${full(j)}`,th);
+  cvPost=mk($('postCharts'),j=>`Posterior of ${full(j)}`,170);
+  hover.clear();
+  const opt=P.names.map((n,j)=>`<option value="${j}">${lab(j)}</option>`).join('');
+  $('px').innerHTML=opt;$('py').innerHTML=opt;
+  px=0;py=Math.min(1,P.M-1);$('px').value=px;$('py').value=py;
+}
+function syncLayout(){
+  const M=P.M;
+  $('planeWrap').hidden=M<2;$('mcmcGrid').classList.toggle('single',M<2);
+  $('planeSel').hidden=M<3;$('planeNote').hidden=M<3;
+  document.querySelectorAll('.truthOnly').forEach(e=>e.hidden=!hasTruth());
+  $('regen').hidden=src!=='sim';
+}
+$('px').onchange=$('py').onchange=()=>{
+  px=+$('px').value;py=+$('py').value;
+  if(px===py){py=(px+1)%P.M;$('py').value=py}
+  dirty=true;
+};
+
+/* ---------- charts ---------- */
+function drawBars(cv,hist,model,label){
+  const {c,w,h}=prep(cv),K=P.K,box={x0:44,y0:8,x1:w-8,y1:h-34,pb:34};
+  let top=0;for(let i=0;i<=K;i++)top=Math.max(top,model?model[i]:0,data.D?hist[i]/data.D:0);
+  top=Math.min(1,Math.max(.05,top*1.12));
+  const ym=v=>box.y1-(v/top)*(box.y1-box.y0),slot=(box.x1-box.x0)/(K+1),xm=i=>box.x0+(i+.5)*slot;
+  axes(c,box,[],linTicks(0,top,4),null,ym,null);
+  c.fillStyle=T.ink2;c.font='11px system-ui';c.textAlign='center';c.textBaseline='top';
+  const every=Math.max(1,Math.ceil((K+1)/Math.max(4,Math.floor((box.x1-box.x0)/28))));
+  for(let i=0;i<=K;i+=every)c.fillText(i,xm(i),box.y1+4);
+  c.textAlign='right';c.fillText(label,box.x1,box.y1+18);
+  const bw=Math.max(2,slot*.62);c.fillStyle=T.hist;
+  for(let i=0;i<=K;i++){
+    const f=data.D?hist[i]/data.D:0,y=ym(f);if(f<=0)continue;
+    rr(c,xm(i)-bw/2,y,bw,box.y1-y,Math.min(4,bw/2));c.fill();c.fillRect(xm(i)-bw/2,Math.max(y,box.y1-4),bw,Math.min(4,box.y1-y));
+  }
+  if(model){
+    c.strokeStyle=T.ink;c.lineWidth=2;c.fillStyle=T.surface;
+    for(let i=0;i<=K;i++){c.beginPath();c.arc(xm(i),ym(model[i]),Math.min(4.5,Math.max(2.5,slot/3)),0,7);c.fill();c.stroke()}
+  }
+  cv._tip=x=>{const i=Math.floor((x-box.x0)/slot);if(i<0||i>K)return null;
+    return `${label} = ${i}<br>observed ${data.D?(hist[i]/data.D).toFixed(3):'–'} (${fmtN(hist[i])} of ${fmtN(data.D)})`+(model?`<br>true model ${model[i].toFixed(3)}`:'')};
+  const hv=hover.get(cv);
+  if(hv){const i=Math.floor((hv.x-box.x0)/slot);if(i>=0&&i<=K){c.fillStyle=T.ink;c.globalAlpha=.07;c.fillRect(box.x0+i*slot,box.y0,slot,box.y1-box.y0);c.globalAlpha=1}}
+}
+
+function drawTrace(cv,j){
+  const {c,w,h}=prep(cv),box={x0:46,y0:8,x1:w-24,y1:h-22,pb:22},truth=hasTruth()?P.thetas[j]:null;
+  let lo=truth?truth/3:.05,hi=truth?truth*3:8;
+  const have=mc&&mc.i>1;
+  if(have){
+    const from=($('yfit').value==='sampling'&&mc.i>mc.burn+30)?mc.burn:0;
+    lo=Infinity;hi=-Infinity;
+    for(const s of mc.ch){const a=s.th[j];for(let i=from;i<mc.i;i++){const v=a[i];if(v<lo)lo=v;if(v>hi)hi=v}}
+    if(truth){lo=Math.min(lo,truth);hi=Math.max(hi,truth)}
+    const pad=Math.max((LN(hi)-LN(lo))*.08,.02);lo=EXP(LN(lo)-pad);hi=EXP(LN(hi)+pad);
+  }
+  const steps=mc?mc.steps:P.steps;
+  const xm=s=>box.x0+(s/steps)*(box.x1-box.x0),ym=v=>box.y1-(LN(v)-LN(lo))/(LN(hi)-LN(lo))*(box.y1-box.y0);
+  axes(c,box,linTicks(0,steps,5),logTicks(lo,hi),xm,ym,null,v=>v>=1000?(v/1000)+'k':String(v));
+  const burn=mc?mc.burn:burnSteps();
+  c.fillStyle=T.ink;c.globalAlpha=.06;c.fillRect(box.x0+1,box.y0,xm(burn)-box.x0-1,box.y1-box.y0);c.globalAlpha=1;
+  c.fillStyle=T.ink2;c.font='11px system-ui';c.textAlign='left';c.textBaseline='top';c.fillText('burn-in',box.x0+5,box.y0+3);
+  if(have){
+    c.save();c.beginPath();c.rect(box.x0,box.y0,box.x1-box.x0,box.y1-box.y0);c.clip();
+    const stride=Math.max(1,Math.floor(mc.i/((box.x1-box.x0)*1.5)));
+    mc.ch.forEach((s,k)=>{
+      c.strokeStyle=T.chain[k];c.lineWidth=1.2;c.globalAlpha=.9;c.beginPath();
+      const a=s.th[j];for(let i=0;i<mc.i;i+=stride){const x=xm(i),y=ym(a[i]);i===0?c.moveTo(x,y):c.lineTo(x,y)}
+      c.stroke();
+    });
+    c.restore();c.globalAlpha=1;
+  }else{
+    c.fillStyle=T.ink2;c.textAlign='center';c.textBaseline='middle';c.fillText('Run the sampler to see the four chains',(box.x0+box.x1)/2,(box.y0+box.y1)/2);
+  }
+  if(truth){
+    const ty=ym(truth);c.setLineDash([5,4]);c.strokeStyle=T.ink;c.lineWidth=1.5;c.beginPath();c.moveTo(box.x0,ty);c.lineTo(box.x1,ty);c.stroke();c.setLineDash([]);
+    c.fillStyle=T.ink;c.font='11px system-ui';c.textAlign='right';c.textBaseline=ty<box.y0+16?'top':'bottom';
+    c.fillText(`true ${lab(j)} = ${truth}`,box.x1-4,ty<box.y0+16?ty+3:ty-3);
+  }
+  cv._tip=x=>{if(!have)return null;const i=Math.round((x-box.x0)/(box.x1-box.x0)*steps);if(i<0||i>=mc.i)return null;
+    return `step ${fmtN(i)}${i<mc.burn?' (burn-in)':''}<br>`+mc.ch.map((s,k)=>`<span style="color:${T.chain[k]}">●</span> chain ${k+1}: ${s.th[j][i].toFixed(3)}`).join('<br>')};
+  const hv=hover.get(cv);
+  if(hv&&have&&hv.x>=box.x0&&hv.x<=box.x1){
+    const i=Math.max(0,Math.min(mc.i-1,Math.round((hv.x-box.x0)/(box.x1-box.x0)*steps))),x=xm(i);
+    c.strokeStyle=T.ink2;c.lineWidth=1;c.beginPath();c.moveTo(x+.5,box.y0);c.lineTo(x+.5,box.y1);c.stroke();
+    mc.ch.forEach((s,k)=>{c.beginPath();c.arc(x,ym(s.th[j][i]),4,0,7);c.fillStyle=T.chain[k];c.fill();c.lineWidth=2;c.strokeStyle=T.surface;c.stroke()});
+  }
+}
+
+function activeView(){
+  const m=$('view').value;
+  if(m==='full'||!post)return FULLV();
+  if(m==='zoom')return post.zoom;
+  const narrow=Math.max(...post.sd)<.25;
+  return (narrow&&mc&&mc.i>=mc.burn)?post.zoom:FULLV();
+}
+function drawPlane(){
+  if(P.M<2)return;
+  const cv=$('plane'),{c,w,h}=prep(cv),box={x0:46,y0:20,x1:w-14,y1:h-34,pb:34};
+  const v=activeView();
+  const xm=t=>box.x0+(LN(t)-LN(v.lo[px]))/(LN(v.hi[px])-LN(v.lo[px]))*(box.x1-box.x0);
+  const ym=t=>box.y1-(LN(t)-LN(v.lo[py]))/(LN(v.hi[py])-LN(v.lo[py]))*(box.y1-box.y0);
+  const key=[data.ver,px,py,v.lo.join(),v.hi.join(),T.ink].join('|');
+  if(key!==heatKey){
+    heatKey=key;const hm=computeHeat(v,px,py),N=hm.N;
+    heatCanvas=heatCanvas||document.createElement('canvas');heatCanvas.width=heatCanvas.height=N;
+    const hc=heatCanvas.getContext('2d'),img=hc.createImageData(N,N);
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+      const o=((N-1-j)*N+i)*4,a=Math.pow(hm.v[j*N+i],.6)*.7;
+      img.data[o]=T.inkRGB[0];img.data[o+1]=T.inkRGB[1];img.data[o+2]=T.inkRGB[2];img.data[o+3]=Math.round(a*255);
+    }
+    hc.putImageData(img,0,0);
+  }
+  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+  c.drawImage(heatCanvas,box.x0,box.y0,box.x1-box.x0,box.y1-box.y0);
+  axes(c,box,logTicks(v.lo[px],v.hi[px]),logTicks(v.lo[py],v.hi[py]),xm,ym,lab(px));
+  c.fillStyle=T.ink2;c.font='11px system-ui';c.textAlign='left';c.textBaseline='top';c.fillText(lab(py),box.x0-34,2);
+  c.save();c.beginPath();c.rect(box.x0,box.y0,box.x1-box.x0,box.y1-box.y0);c.clip();
+  if(mc&&mc.i>0){
+    mc.ch.forEach((s,k)=>{
+      const col=T.chain[k],X=s.th[px],Y=s.th[py];
+      const nb=Math.min(mc.i,mc.burn),st=Math.max(1,Math.floor(nb/400));
+      c.strokeStyle=col;c.lineWidth=1;c.globalAlpha=.45;c.beginPath();
+      for(let i=0;i<nb;i+=st){const x=xm(X[i]),y=ym(Y[i]);i===0?c.moveTo(x,y):c.lineTo(x,y)}
+      c.stroke();
+      if(mc.i>mc.burn){c.globalAlpha=.3;c.fillStyle=col;for(let i=Math.max(mc.burn,mc.i-1200);i<mc.i;i++)c.fillRect(xm(X[i])-1,ym(Y[i])-1,2.4,2.4)}
+    });
+    c.globalAlpha=1;
+    mc.ch.forEach((s,k)=>{c.beginPath();c.arc(xm(s.th[px][mc.i-1]),ym(s.th[py][mc.i-1]),5,0,7);c.fillStyle=T.chain[k];c.fill();c.lineWidth=2;c.strokeStyle=T.surface;c.stroke()});
+    mc.ch.forEach((s,k)=>{c.strokeStyle=T.chain[k];c.lineWidth=1.5;c.beginPath();c.arc(xm(s.th[px][0]),ym(s.th[py][0]),4,0,7);c.stroke()});
+  }
+  if(hasTruth()){
+    const tx=xm(P.thetas[px]),ty=ym(P.thetas[py]);c.strokeStyle=T.ink;c.lineWidth=2.5;c.beginPath();c.moveTo(tx-7,ty-7);c.lineTo(tx+7,ty+7);c.moveTo(tx+7,ty-7);c.lineTo(tx-7,ty+7);c.stroke();
+  }
+  c.restore();
+  cv._tip=(x,y)=>{if(x<box.x0||x>box.x1||y<box.y0||y>box.y1)return null;
+    const a=EXP(LN(v.lo[px])+(x-box.x0)/(box.x1-box.x0)*(LN(v.hi[px])-LN(v.lo[px]))),b=EXP(LN(v.lo[py])+(box.y1-y)/(box.y1-box.y0)*(LN(v.hi[py])-LN(v.lo[py])));
+    return `${lab(px)} = ${a.toFixed(3)}<br>${lab(py)} = ${b.toFixed(3)}`};
+}
+
+function drawPost(cv,j){
+  const {c,w,h}=prep(cv),box={x0:14,y0:8,x1:w-12,y1:h-34,pb:34},st=mc&&mc.stats,truth=hasTruth()?P.thetas[j]:null,name=lab(j);
+  if(!st){
+    const lo=post.zoom.lo[j],hi=post.zoom.hi[j],xm=t=>box.x0+(t-lo)/(hi-lo)*(box.x1-box.x0);
+    axes(c,box,linTicks(lo,hi,5),null,xm,null,name);
+    c.fillStyle=T.ink2;c.font='12px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText('Waiting for sampling-phase draws…',(box.x0+box.x1)/2,(box.y0+box.y1)/2);
+    cv._tip=null;return;
+  }
+  const s=st.p[j];
+  let lo=s.q0,hi=s.q1;if(truth){lo=Math.min(lo,truth);hi=Math.max(hi,truth)}
+  const pad=(hi-lo)*.08;lo=Math.max(0,lo-pad);hi+=pad;
+  const nb=40,bins=new Float64Array(nb),bwid=(hi-lo)/nb;
+  for(const v of s.pooled){const b=Math.floor((v-lo)/bwid);if(b>=0&&b<nb)bins[b]++}
+  let mx=0;for(const v of bins)mx=Math.max(mx,v);
+  const xm=t=>box.x0+(t-lo)/(hi-lo)*(box.x1-box.x0),ym=f=>box.y1-f/(mx*1.08)*(box.y1-box.y0);
+  c.fillStyle=T.ink;c.globalAlpha=.1;c.fillRect(xm(s.lo),box.y0,xm(s.hi)-xm(s.lo),box.y1-box.y0);c.globalAlpha=1;
+  c.strokeStyle=T.ink2;c.lineWidth=1;c.strokeRect(xm(s.lo)+.5,box.y0+.5,xm(s.hi)-xm(s.lo),box.y1-box.y0);
+  axes(c,box,linTicks(lo,hi,5),null,xm,null,name);
+  c.fillStyle=T.hist;
+  for(let b=0;b<nb;b++){if(!bins[b])continue;const x=xm(lo+b*bwid),y=ym(bins[b]);c.fillRect(x+.5,y,Math.max(1,xm(lo+(b+1)*bwid)-x-1.5),box.y1-y)}
+  c.strokeStyle=T.ink;c.lineWidth=1.5;c.beginPath();c.moveTo(xm(s.mean),box.y0);c.lineTo(xm(s.mean),box.y1);c.stroke();
+  c.fillStyle=T.ink;c.font='11px system-ui';c.textBaseline='top';
+  if(truth){
+    c.setLineDash([5,4]);c.beginPath();c.moveTo(xm(truth),box.y0);c.lineTo(xm(truth),box.y1);c.stroke();c.setLineDash([]);
+    const right=xm(truth)<(box.x0+box.x1)/2;c.textAlign=right?'left':'right';c.fillText(`true ${truth}`,xm(truth)+(right?5:-5),box.y0+3);
+  }else{
+    const right=xm(s.mean)<(box.x0+box.x1)/2;c.textAlign=right?'left':'right';c.fillText(`mean ${s.mean.toFixed(3)}`,xm(s.mean)+(right?5:-5),box.y0+3);
+  }
+  cv._tip=x=>{const b=Math.floor((x-box.x0)/(box.x1-box.x0)*nb);if(b<0||b>=nb)return null;
+    return `${name} ∈ [${(lo+b*bwid).toFixed(3)}, ${(lo+(b+1)*bwid).toFixed(3)})<br>${(100*bins[b]/s.pooled.length).toFixed(1)}% of draws`};
+}
+
+/* ---------- table / text ---------- */
+function updateText(){
+  const M=P.M;
+  $('dataStat').innerHTML=`<span>Snapshots D <b>${fmtN(data.D)}</b></span><span>Users K <b>${P.K}</b></span>`+
+    Array.from({length:M},(_,j)=>`<span>mean n${sub(j+1)} <b>${data.D?(data.s[j]/data.D).toFixed(3):'–'}</b></span>`).join('')+
+    `<span class="note" style="margin:0">The likelihood uses only D and Σn_j (sufficient statistics).</span>`;
+  const tb=$('tbl').tBodies[0],st=mc&&mc.stats;
+  $('exportRes').disabled=!st;
+  if(!st){tb.innerHTML='<tr><td colspan="9" style="text-align:left;color:var(--ink2)">Run the sampler to see results.</td></tr>';$('resStat').innerHTML='';return}
+  tb.innerHTML=st.p.map((s,j)=>{
+    const t=hasTruth()?P.thetas[j]:null,cov=t!==null&&s.lo<=t&&t<=s.hi,rhOK=s.rhat<1.01,rhWarn=s.rhat<1.05;
+    return `<tr><td>${lab(j)} <span style="color:var(--ink2)">${esc(P.names[j])}</span></td><td>${t===null?'–':t}</td><td><b>${s.mean.toFixed(4)}</b></td><td><b>${fmt(s.variance)}</b></td><td>${s.sd.toFixed(4)}</td>`+
+      `<td>[${s.lo.toFixed(3)}, ${s.hi.toFixed(3)}]</td><td class="${t===null?'':cov?'ok':'bad'}">${t===null?'–':cov?'✓ yes':'✗ no'}</td>`+
+      `<td class="${rhOK?'ok':rhWarn?'warn':'bad'}">${s.rhat.toFixed(3)} ${rhOK?'✓':'⚠'}</td><td>${fmtN(s.ess)}</td></tr>`;
+  }).join('');
+  const conv=st.p.every(s=>s.rhat<1.01);
+  $('resStat').innerHTML=`<span>Draws used <b>${fmtN(st.n*NCHAIN)}</b> (${NCHAIN} × ${fmtN(st.n)})</span><span>Acceptance (sampling) <b>${(st.acc*100).toFixed(1)}%</b></span>`+
+    `<span>Tuned step sizes <b>${st.sizes.map(s=>s.toFixed(2)).join(', ')}</b></span>`+
+    st.corr.map(c=>`<span>corr(${lab(c.a)}, ${lab(c.b)}) <b>${c.r.toFixed(2)}</b></span>`).join('')+
+    `<span class="${conv?'ok':'warn'}">${conv?'✓ Chains agree (R-hat < 1.01)':'⚠ Chains have not converged yet (R-hat ≥ 1.01)'}</span>`;
+}
+function updateStatus(){
+  const bar=$('bar'),b=$('run'),s=$('status');
+  if(!mc){bar.style.width='0';s.textContent=data.D?'Ready. Press “Run sampler”.':'Take, generate or upload some snapshots first.';b.textContent='▶ Run sampler';b.disabled=!data.D;$('finish').disabled=!data.D;$('resetMC').disabled=true;return}
+  bar.style.width=(100*mc.i/mc.steps)+'%';
+  const done=mc.i>=mc.steps;
+  $('finish').disabled=done;$('resetMC').disabled=false;
+  b.textContent=done?'✓ Done — run again':mc.running?'⏸ Pause':mc.i?'▶ Resume':'▶ Run sampler';b.disabled=false;
+  s.textContent=done?`Finished ${fmtN(mc.steps)} steps per chain (${fmtN(mc.burn)} burn-in).`:
+    mc.i<mc.burn?`Burn-in: step ${fmtN(mc.i)} / ${fmtN(mc.burn)} — adapting step sizes toward ${TARGET_ACC*100}% acceptance…`:
+    `Sampling: step ${fmtN(mc.i)} / ${fmtN(mc.steps)} (step sizes now frozen)`;
+}
+
+/* ---------- drawing orchestration ---------- */
+function drawAll(){
+  if(!net)return;
+  const mg=hasTruth()?marginals(P.thetas):null;
+  for(let j=0;j<P.M;j++){drawBars(cvData[j],data.h[j],mg?mg[j]:null,`n${sub(j+1)}`);drawTrace(cvTrace[j],j);drawPost(cvPost[j],j)}
+  drawPlane();dirty=false;
+}
+
+/* ---------- table import (CSV / TSV / LaTeX tabular) ---------- */
+function parseTable(text){
+  const lines=text.replace(/\r/g,'').split('\n').map(l=>l.trim()).filter(Boolean);
+  const grid=[];
+  for(let line of lines){
+    if(/^\\(toprule|midrule|bottomrule|hline|begin|end|caption|label|centering)/.test(line)||line[0]==='%')continue;
+    const latex=line.includes('&');
+    line=line.replace(/\\key\{([^}]*)\}/g,'$1').replace(/\\(toprule|midrule|bottomrule|hline)/g,'').replace(/\\\\\s*(\[[^\]]*\])?\s*$/,'').trim();
+    if(!line)continue;
+    const cells=(latex?line.split('&'):line.split(/[,;\t]/)).map(s=>s.trim().replace(/^"|"$/g,'').replace(/\$/g,'').replace(/\\_/g,'_').trim());
+    grid.push({cells,latex});
+  }
+  if(!grid.length)throw new Error('The file is empty.');
+  const num=(s,latex)=>{const t=latex?s.replace(/,/g,''):s;return t!==''&&/^[+-]?\d+(\.\d+)?$/.test(t)?Number(t):NaN};
+  const hi=grid.findIndex(r=>r.cells.some(c=>c!==''&&isNaN(num(c,r.latex))&&!/dots/.test(c)));
+  if(hi<0)throw new Error('No header row found. The first row must name the columns, e.g.  ID,Think n0,HTTP n1,DB n2');
+  const head=grid[hi].cells,ncol=head.length;
+  const isId=h=>/^(id|index|idx|#|no\.?|snapshot|obs|row|time|t)$/i.test(h);
+  const idCol=head.findIndex(isId);
+  const thinkCol=head.findIndex(h=>/think|^n_?\{?0\}?$/i.test(h));
+  if(thinkCol<0)throw new Error('Could not find the “Think n0” column. Name it e.g. “Think n0”.');
+  const qcols=head.map((_,i)=>i).filter(i=>i!==idCol&&i!==thinkCol);
+  if(qcols.length<1)throw new Error('No queue columns found besides the Think column.');
+  if(qcols.length>MAXQ)throw new Error(`Found ${qcols.length} queue columns; the demo supports at most ${MAXQ}.`);
+  const names=qcols.map((i,k)=>{
+    const n=head[i].replace(/_/g,' ').replace(/[{}]/g,'').replace(/\s*\bn\s*\d+\s*$/i,'').trim();
+    return (n||`Queue ${k+1}`).slice(0,24);
+  });
+  const rows=[];let K=null,skipped=0;
+  for(let g=hi+1;g<grid.length;g++){
+    const {cells,latex}=grid[g];
+    if(cells.length<ncol){skipped++;continue}
+    const vals=cells.slice(0,ncol).map(c=>num(c,latex)),need=[thinkCol,...qcols];
+    if(need.some(i=>isNaN(vals[i]))){skipped++;continue}
+    if(need.some(i=>vals[i]<0||!Number.isInteger(vals[i])))throw new Error(`Data row ${rows.length+1}: counts must be non-negative integers.`);
+    const tot=need.reduce((s,i)=>s+vals[i],0);
+    if(K===null)K=tot;
+    else if(tot!==K)throw new Error(`Data row ${rows.length+1} has ${tot} users in total but the first row has ${K}.\nIn a closed network every row must satisfy n₀ + n₁ + … + n_M = K.`);
+    rows.push(qcols.map(i=>vals[i]));
+  }
+  if(!rows.length)throw new Error('No numeric data rows found below the header.');
+  if(K<1)throw new Error('K = 0 users: every row is all zeros.');
+  return {names,K,rows,skipped};
+}
+function showCsvMsg(text,kind){const m=$('csvMsg');m.hidden=!text;m.textContent=text;m.className='msg'+(kind?' '+kind:'')}
+function loadTable(text,fname){
+  let t;try{t=parseTable(text)}catch(e){showCsvMsg(e.message,'err');return false}
+  const S=stateCount(t.K,t.names.length);
+  if(S>MAXS){showCsvMsg(`K = ${t.K} users with ${t.names.length} queues gives ${fmtN(S)} states; the demo handles at most ${fmtN(MAXS)}. Reduce K (or the number of queues).`,'err');return false}
+  src='csv';csvName=fname;P.K=t.K;P.M=t.names.length;P.names=t.names;pendingRows=t.rows;
+  document.querySelector('input[name=src][value=csv]').checked=true;
+  rebuildModel();
+  showCsvMsg(`Loaded ${fmtN(t.rows.length)} snapshots · K = ${t.K} users · ${t.names.length} queue${t.names.length>1?'s':''}: ${t.names.join(', ')}${t.skipped?`\n(${t.skipped} non-numeric row${t.skipped>1?'s':''}, such as “⋮”, skipped)`:''}`,'okk');
+  return true;
+}
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>loadTable(String(rd.result),f.name);rd.onerror=()=>showCsvMsg('Could not read that file.','err');rd.readAsText(f);e.target.value=''});
+$('usePaste').onclick=()=>{const t=$('paste').value;if(!t.trim()){showCsvMsg('Paste a table first.','err');return}loadTable(t,'pasted table')};
+
+/* ---------- export ---------- */
+$('exportData').onclick=()=>{
+  const head=['ID','Think n0',...P.names.map((n,j)=>`${n.replace(/,/g,' ')} n${j+1}`)].join(',');
+  const body=data.rows.map((r,i)=>[i+1,P.K-r.reduce((a,b)=>a+b,0),...r].join(',')).join('\n');
+  download('snapshots.csv',head+'\n'+body+'\n');
+};
+$('exportRes').onclick=()=>{
+  const st=mc&&mc.stats;if(!st)return;
+  const head='parameter,queue,true,mean,variance,sd,ci_low,ci_high,rhat,ess';
+  const body=st.p.map((s,j)=>[`theta${j+1}`,`"${P.names[j].replace(/"/g,'""')}"`,hasTruth()?P.thetas[j]:'',s.mean,s.variance,s.sd,s.lo,s.hi,s.rhat,s.ess].join(',')).join('\n');
+  download('posterior_summary.csv',head+'\n'+body+'\n');
+};
+
+/* ---------- controls ---------- */
+function renderQueues(){
+  const host=$('qlist');host.innerHTML='';
+  P.thetas.forEach((t,j)=>{
+    const d=document.createElement('div');d.className='qrow';
+    d.innerHTML=`<div class="qtop"><span class="dot" style="background:${T.q[j]}"></span><span class="qlab">${lab(j)}</span>`+
+      `<input type="text" value="${esc(P.names[j])}" maxlength="24" aria-label="Name of queue ${j+1}"><span class="qv">${t}</span>`+
+      `<button type="button" title="Remove this queue" aria-label="Remove queue ${j+1}" ${P.M<=1?'disabled':''}>×</button></div>`+
+      `<input type="range" min="0.1" max="3" step="0.05" value="${t}" aria-label="Demand ${lab(j)}">`;
+    const name=d.querySelector('input[type=text]'),rng=d.querySelector('input[type=range]'),del=d.querySelector('button');
+    name.oninput=()=>{P.names[j]=name.value||`Queue ${j+1}`;schedule()};
+    rng.oninput=()=>{P.thetas[j]=+rng.value;d.querySelector('.qv').textContent=P.thetas[j];schedule()};
+    del.onclick=()=>{if(P.M<=1)return;P.thetas.splice(j,1);P.names.splice(j,1);P.M--;simMsg('');renderQueues();rebuildModel()};
+    host.appendChild(d);
+  });
+  $('addQ').disabled=P.M>=MAXQ;
+}
+function simMsg(t){const m=$('simMsg');m.hidden=!t;m.textContent=t||'';m.className='msg'}
+$('addQ').onclick=()=>{
+  if(P.M>=MAXQ)return;
+  if(stateCount(P.K,P.M+1)>MAXS){simMsg(`Adding a queue with K = ${P.K} users would need ${fmtN(stateCount(P.K,P.M+1))} states (limit ${fmtN(MAXS)}). Lower K first.`);return}
+  simMsg('');P.thetas.push(1);P.names.push(`Queue ${P.M+1}`);P.M++;renderQueues();rebuildModel();
+};
+let deb=null;function schedule(){clearTimeout(deb);deb=setTimeout(rebuildModel,120)}
+function readControls(){
+  P.Z=+$('Z').value;P.D=+$('D').value;P.steps=+$('steps').value;P.burnFrac=+$('burn').value;P.seed=Math.max(0,Math.floor(+$('seed').value||0));
+  if(src==='sim'){
+    const want=+$('K').value;let K=want;
+    while(K>1&&stateCount(K,P.M)>MAXS)K--;
+    if(K!==want){simMsg(`With ${P.M} queues K is capped at ${K} (state-space limit ${fmtN(MAXS)}).`);$('K').value=K}
+    P.K=K;
+  }
+}
+function writeControls(){$('Z').value=P.Z;$('K').value=P.K;$('D').value=P.D;$('steps').value=P.steps;$('burn').value=P.burnFrac;$('seed').value=P.seed}
+function readLabels(){$('Zv').textContent=P.Z;$('Kv').textContent=P.K}
+for(const id of ['Z','K','D','seed'])$(id).addEventListener('input',()=>{schedule()});
+for(const id of ['steps','burn'])$(id).addEventListener('change',()=>{readControls();mc=null;updateStatus();dirty=true});
+$('yfit').onchange=$('view').onchange=()=>{dirty=true};
+const PRESETS={
+  e1:{thetas:[.5,1],Z:1,K:2,D:1000},
+  few:{thetas:[.5,1],Z:1,K:2,D:20},
+  big:{thetas:[.5,1],Z:1,K:2,D:5000},
+  users:{thetas:[.5,1],Z:1,K:10,D:1000},
+  three:{thetas:[.4,.8,1.2],Z:1,K:4,D:2000},
+};
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
+  const p=PRESETS[b.dataset.preset];src='sim';simMsg('');
+  Object.assign(P,{thetas:p.thetas.slice(),M:p.thetas.length,names:p.thetas.map((_,j)=>`Queue ${j+1}`),Z:p.Z,K:p.K,D:p.D,steps:20000,burnFrac:.25,seed:2026});
+  document.querySelector('input[name=src][value=sim]').checked=true;
+  writeControls();renderQueues();rebuildModel();
+});
+document.querySelectorAll('input[name=src]').forEach(r=>r.addEventListener('change',()=>{
+  const v=document.querySelector('input[name=src]:checked').value;
+  if(v==='sim'){
+    if(src==='csv'){
+      src='sim';P.M=P.thetas.length;P.names=P.thetas.map((_,j)=>`Queue ${j+1}`);P.K=Math.min(Math.max(+$('K').value,1),20);
+      writeControls();renderQueues();rebuildModel();
+    }
+    $('csvBox').hidden=true;
+  }else $('csvBox').hidden=false;
+}));
+$('regen').onclick=()=>{resetData();genData(P.D);onDataChanged()};
+$('snap').onclick=()=>{
+  addSnap(sim.q.map(a=>a.length));onDataChanged();
+  const b=$('snap');b.textContent='✓ snapshot added';setTimeout(()=>b.textContent='📷 Take a snapshot',900);
+};
+$('simPlay').onclick=()=>{sim.playing=!sim.playing;$('simPlay').textContent=sim.playing?'Pause':'Play'};
+$('simSpeed').onchange=e=>{sim.speed=+e.target.value};
+$('run').onclick=()=>{if(!data.D)return;if(!mc||mc.i>=mc.steps)initMC();mc.running=!mc.running;updateStatus()};
+$('finish').onclick=()=>{if(!data.D)return;if(!mc||mc.i>=mc.steps)initMC();mc.running=true;mc.turbo=true;updateStatus()};
+$('resetMC').onclick=()=>{mc=null;updateStatus();updateText();dirty=true};
+
+/* ---------- state transitions ---------- */
+function syncSource(){
+  const csv=src==='csv';
+  $('simBox').hidden=csv;$('csvSummary').hidden=!csv;
+  $('Zlab').textContent=csv?'Think time Z (known input)':'Think time Z';
+  if(csv){
+    $('csvBox').hidden=false;
+    $('csvSummary').innerHTML=`<span><b>${esc(csvName)}</b></span><span>K = <b>${P.K}</b></span><span>queues = <b>${P.M}</b></span>`+
+      `<span class="note" style="margin:0;flex-basis:100%">Z is not in the file. Set it here to the think time of your system.</span>`;
+  }
+  $('netLead').innerHTML=csv
+    ?'Your data come from a real system, so the true θ are unknown. This animation is illustrative: it runs a network with the current <b>posterior-mode</b> demands θ̂, i.e. a system that behaves like your snapshots.'
+    :'K users cycle forever: think (no waiting) → queue 1 → … → queue M → think. This is a live simulation of the underlying continuous-time Markov chain; its stationary law is the product form. In practice we only get to <em>peek</em> at the queue lengths.';
+  $('dataLead').innerHTML=csv
+    ?'Each row of your file is one snapshot of the queue lengths. The bars show how often each length occurs.'
+    :'Each snapshot records only the queue lengths. The sampler never sees the true θ. The bars show the data<span class="truthOnly">; the circles show what the true model predicts</span>.';
+  syncLayout();
+}
+function rebuildModel(){
+  readControls();
+  const keep=src==='csv'?(pendingRows||data.rows.slice()):null;pendingRows=null;
+  net=makeNet(P.K,P.M,P.Z);rngData=mulberry32(P.seed);resetData();
+  if(src==='sim')genData(P.D);else keep.forEach(addSnap);
+  mc=null;ensureCharts();fitPosterior();initSim();syncSource();readLabels();updateText();updateStatus();dirty=true;
+}
+function onDataChanged(){mc=null;fitPosterior();updateText();updateStatus();dirty=true}
+
+/* ---------- main loop ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  simStep(dt);drawNet();
+  if(mc&&mc.running){
+    const perFrame=mc.turbo?1e9:+$('speed').value,budget=mc.turbo?40:12,t0=performance.now();
+    let n=0;
+    while(mc.i<mc.steps&&n<perFrame&&performance.now()-t0<budget){const k=Math.min(10,perFrame-n);advance(k);n+=k}
+    if(mc.i>=mc.steps){mc.running=false;mc.turbo=false;mc.stats=computeStats();updateText()}
+    else if(now-mc.lastStats>350){mc.stats=computeStats();mc.lastStats=now;updateText()}
+    updateStatus();dirty=true;
+  }
+  if(dirty)drawAll();
+  requestAnimationFrame(frame);
+}
+new ResizeObserver(()=>{dirty=true}).observe(document.querySelector('.content'));
+bindHover($('plane'));
+
+/* ---------- boot ---------- */
+readTheme();
+if(qs.get('theme')){document.documentElement.dataset.theme=qs.get('theme');readTheme()}
+if(reduceMotion){sim.playing=false;$('simPlay').textContent='Play'}
+writeControls();renderQueues();rebuildModel();
+if(qs.get('autorun')){initMC();mc.running=true;if(qs.get('instant'))mc.turbo=true;updateStatus()}
+requestAnimationFrame(frame);
+window.__demo={get mc(){return mc},get data(){return data},get post(){return post},P,loadTable,parseTable,run(){if(!mc||mc.i>=mc.steps)initMC();mc.running=true;mc.turbo=true},runSync(){initMC();advance(mc.steps);mc.stats=computeStats();updateText();updateStatus();dirty=true;return mc.stats}};
+})();
+</script>
+</body>
+</html>
